@@ -78,7 +78,8 @@ class PDFExtractor:
                 for table_idx, table in enumerate(tables):
                     if table and len(table) > 0:
                         # 清理表格数据，并处理合并单元格
-                        cleaned_table = self._clean_table_with_merged_cells(table)
+                        # 返回值是元组：(表格数据, 合并信息矩阵)
+                        cleaned_table, merged_info = self._clean_table_with_merged_cells(table)
                         if cleaned_table:
                             # 获取表格在页面上的坐标信息
                             table_bbox = self._get_table_bbox(page, table_idx)
@@ -87,6 +88,7 @@ class PDFExtractor:
                                 'page_num': page_num,
                                 'table_index': table_idx,
                                 'data': cleaned_table,
+                                'merged_info': merged_info,
                                 'num_rows': len(cleaned_table),
                                 'num_cols': max(len(row) for row in cleaned_table) if cleaned_table else 0,
                                 'bbox': table_bbox,
@@ -98,7 +100,7 @@ class PDFExtractor:
                 simulated_tables = self._simulate_tables_from_text_alignment(page)
                 for table_idx, table in enumerate(simulated_tables):
                     if table and len(table) > 0:
-                        cleaned_table = self._clean_table_with_merged_cells(table)
+                        cleaned_table, merged_info = self._clean_table_with_merged_cells(table)
                         if cleaned_table:
                             table_bbox = self._get_simulated_table_bbox(page, cleaned_table)
                             
@@ -106,6 +108,7 @@ class PDFExtractor:
                                 'page_num': page_num,
                                 'table_index': table_idx,
                                 'data': cleaned_table,
+                                'merged_info': merged_info,
                                 'num_rows': len(cleaned_table),
                                 'num_cols': max(len(row) for row in cleaned_table) if cleaned_table else 0,
                                 'bbox': table_bbox,
@@ -130,6 +133,7 @@ class PDFExtractor:
                 'table_id': i + 1,
                 'pages': table.get('pages', []),
                 'data': table.get('data', []),
+                'merged_info': table.get('merged_info', []),
                 'headers': table.get('headers', []),
                 'table_type': table.get('table_type', 'standard'),
                 'source': table.get('source', 'pdfplumber'),
@@ -535,6 +539,7 @@ class PDFExtractor:
                 current_table = {
                     'pages': [table['page_num'] + 1],
                     'data': table['data'].copy(),
+                    'merged_info': table.get('merged_info', []).copy() if table.get('merged_info') else [],
                     'headers': self._extract_headers(table['data']),
                     'bboxes': [table.get('bbox')],
                     'num_cols': table.get('num_cols', 0),
@@ -554,12 +559,31 @@ class PDFExtractor:
                         current_table['data'], table['data']
                     )
                     current_table['data'].extend(data_to_merge)
+                    
+                    # 合并合并信息（merged_info）
+                    if table.get('merged_info'):
+                        # 跳过与数据相同数量的行
+                        original_data_len = len(table['data'])
+                        merged_data_len = len(data_to_merge)
+                        if merged_data_len == original_data_len:
+                            # 没有跳过任何行，直接合并
+                            current_table['merged_info'].extend(table['merged_info'])
+                        else:
+                            # 跳过了一些行（可能是重复标题），只合并剩余的
+                            # 计算跳过的行数
+                            skipped_rows = original_data_len - merged_data_len
+                            if skipped_rows > 0 and skipped_rows < len(table['merged_info']):
+                                current_table['merged_info'].extend(table['merged_info'][skipped_rows:])
+                            else:
+                                # 如果不确定，直接合并所有
+                                current_table['merged_info'].extend(table['merged_info'])
                 else:
                     # 保存当前表格，开始新表格
                     merged_tables.append(current_table)
                     current_table = {
                         'pages': [table['page_num'] + 1],
                         'data': table['data'].copy(),
+                        'merged_info': table.get('merged_info', []).copy() if table.get('merged_info') else [],
                         'headers': self._extract_headers(table['data']),
                         'bboxes': [table.get('bbox')],
                         'num_cols': table.get('num_cols', 0),
@@ -575,6 +599,7 @@ class PDFExtractor:
     def _should_merge_tables_with_coordinates(self, current_table: Dict, next_table: Dict) -> bool:
         """
         使用坐标和行高连续判断两个表格是否应该合并
+        改进版：同一页面上的表格默认不合并，只合并跨页表格
         
         Args:
             current_table: 当前表格
@@ -583,8 +608,18 @@ class PDFExtractor:
         Returns:
             是否应该合并
         """
+        # 关键改进：只有当两个表格在不同页面时，才考虑合并
+        # 同一页面上的表格默认是不同的表格，不合并
+        current_last_page = current_table['pages'][-1] if current_table.get('pages') else 0
+        next_table_page = next_table.get('page_num', 0) + 1  # page_num是0-based，转换为1-based
+        
+        if next_table_page == current_last_page:
+            # 同一页面上的表格，不合并
+            return False
+        
         # 检查页码是否连续
-        if next_table['page_num'] != current_table['pages'][-1]:
+        if next_table_page != current_last_page + 1:
+            # 页码不连续，不合并
             return False
         
         # 检查列数是否相同
@@ -620,19 +655,10 @@ class PDFExtractor:
                 horizontal_aligned = x0_diff < 50 and x1_diff < 50
                 
                 if width_similar and horizontal_aligned:
-                    # 坐标对齐，很可能是同一个表格
+                    # 坐标对齐，很可能是同一个跨页表格
                     return True
         
-        # 情况2：当前表格只有很少的行（可能只有标题行），而下一个表格有更多的行
-        current_rows = len(current_table.get('data', []))
-        next_rows = len(next_table.get('data', []))
-        
-        if current_rows <= 2 and next_rows > current_rows:
-            # 当前表格只有1-2行（可能是标题行），下一个表格有更多行
-            # 很可能是同一个表格被分成了两部分，应该合并
-            return True
-        
-        # 情况3：检查下一个表格的第一行是否与当前表格的标题行相似（可能是重复标题）
+        # 情况2：检查下一个表格的第一行是否与当前表格的标题行相似（可能是重复标题）
         current_data = current_table.get('data', [])
         next_data = next_table.get('data', [])
         
@@ -656,11 +682,14 @@ class PDFExtractor:
                     # 很可能是跨页表格，需要合并
                     return True
         
-        # 情况4：两个表格的结构相似，且下一个表格的第一行看起来不像标题行
-        # 这种情况下，也可能是跨页表格
-        if self._is_likely_data_row(next_data[0] if next_data else []):
-            # 下一个表格的第一行看起来像数据行，不是标题行
-            # 且列数相同、页码连续，很可能是跨页表格
+        # 情况3：当前表格只有很少的行（可能只有标题行），而下一个表格有更多的行
+        # 这种情况只在跨页时考虑
+        current_rows = len(current_table.get('data', []))
+        next_rows = len(next_table.get('data', []))
+        
+        if current_rows <= 2 and next_rows > current_rows:
+            # 当前表格只有1-2行（可能是标题行），下一个表格有更多行
+            # 且在不同页面，很可能是同一个跨页表格
             return True
         
         # 默认不合并，除非有明确的证据
@@ -768,20 +797,20 @@ class PDFExtractor:
         
         return cleaned
     
-    def _clean_table_with_merged_cells(self, table: List[List]) -> List[List]:
+    def _clean_table_with_merged_cells(self, table: List[List]) -> Tuple[List[List], List[List[Dict]]]:
         """
         清理表格数据，处理空值和合并单元格
-        对于合并单元格，标出合并范围或用空值填充说明
-        改进版：更加保守的合并单元格检测，只在有明确证据时才标记
+        改进版：不将合并信息混在内容中，而是返回分离的结构
         
         Args:
             table: 原始表格数据
             
         Returns:
-            清理后的表格数据，包含合并单元格信息
+            Tuple[清理后的表格数据, 合并信息矩阵]
+            合并信息矩阵：每个单元格包含 {'is_merged': bool, 'merge_from': None或(row,col), 'merge_to': None或(row,col)}
         """
         if not table:
-            return []
+            return [], []
         
         # 第一步：基本清理（处理空值）
         cleaned = []
@@ -791,7 +820,7 @@ class PDFExtractor:
                 cleaned.append(cleaned_row)
         
         if not cleaned:
-            return []
+            return [], []
         
         # 第二步：确定标准列数
         col_counts = [len(row) for row in cleaned]
@@ -811,7 +840,9 @@ class PDFExtractor:
                 elif len(row) > standard_cols:
                     row = row[:standard_cols]
                 aligned.append(row)
-            return aligned
+            # 返回空的合并信息矩阵
+            empty_merged_info = [[{"is_merged": False, "merge_from": None, "merge_to": None} for _ in range(standard_cols)] for _ in range(len(aligned))]
+            return aligned, empty_merged_info
         
         # 第三步：对齐所有行的列数
         aligned = []
@@ -823,7 +854,7 @@ class PDFExtractor:
             aligned.append(row)
         
         if not aligned:
-            return []
+            return [], []
         
         num_rows = len(aligned)
         num_cols = len(aligned[0]) if num_rows > 0 else 0
@@ -970,56 +1001,9 @@ class PDFExtractor:
                 else:
                     col_idx += 1
         
-        # 第六步：生成最终的表格数据，包含合并单元格信息
-        final_table = []
-        
-        for row_idx in range(num_rows):
-            final_row = []
-            for col_idx in range(num_cols):
-                cell_value = aligned[row_idx][col_idx]
-                info = merged_info[row_idx][col_idx]
-                
-                if info["is_merged"]:
-                    if info["merge_from"]:
-                        # 这是被合并的单元格，用空值
-                        final_row.append("")
-                    elif info["merge_to"]:
-                        # 这是合并单元格的起始单元格，标注合并范围
-                        to_row = info["merge_to"]["row"]
-                        to_col = info["merge_to"]["col"]
-                        
-                        # 计算合并范围
-                        colspan = to_col - col_idx + 1
-                        rowspan = to_row - row_idx + 1
-                        
-                        # 标注合并范围
-                        merge_label = ""
-                        if rowspan > 1 and colspan > 1:
-                            # 同时有水平和垂直合并
-                            merge_label = f"[合并{rowspan}行{colspan}列]"
-                        elif rowspan > 1:
-                            # 垂直合并
-                            merge_label = f"[合并{rowspan}行]"
-                        elif colspan > 1:
-                            # 水平合并
-                            merge_label = f"[合并{colspan}列]"
-                        
-                        # 将合并范围标注添加到单元格值中
-                        if merge_label:
-                            if cell_value:
-                                final_row.append(f"{cell_value} {merge_label}")
-                            else:
-                                final_row.append(merge_label)
-                        else:
-                            final_row.append(cell_value)
-                    else:
-                        final_row.append(cell_value)
-                else:
-                    final_row.append(cell_value)
-            
-            final_table.append(final_row)
-        
-        return final_table
+        # 第六步：返回清理后的表格数据和合并信息矩阵
+        # 注意：这里不修改原始单元格内容，只返回合并信息
+        return aligned, merged_info
     
     def _is_likely_data_row(self, row: List) -> bool:
         """
@@ -1165,6 +1149,50 @@ class PDFExtractor:
                 # 写入表格数据
                 for row in table['data']:
                     writer.writerow(row)
+                
+                # 写入合并单元格信息（如果有）
+                merged_info = table.get('merged_info', [])
+                if merged_info:
+                    # 收集所有合并单元格信息
+                    merged_cells = []
+                    for row_idx, row_info in enumerate(merged_info):
+                        for col_idx, cell_info in enumerate(row_info):
+                            if cell_info.get('is_merged') and cell_info.get('merge_to'):
+                                # 这是合并单元格的起始单元格
+                                from_row = row_idx + 1  # 转换为1-based
+                                from_col = col_idx + 1
+                                to_row = cell_info['merge_to']['row'] + 1
+                                to_col = cell_info['merge_to']['col'] + 1
+                                
+                                # 获取单元格值
+                                cell_value = ""
+                                if table['data'] and row_idx < len(table['data']) and col_idx < len(table['data'][row_idx]):
+                                    cell_value = table['data'][row_idx][col_idx]
+                                
+                                # 计算合并范围
+                                colspan = to_col - from_col + 1
+                                rowspan = to_row - from_row + 1
+                                
+                                if rowspan > 1 and colspan > 1:
+                                    merge_type = f"合并{rowspan}行{colspan}列"
+                                elif rowspan > 1:
+                                    merge_type = f"合并{rowspan}行"
+                                else:
+                                    merge_type = f"合并{colspan}列"
+                                
+                                merged_cells.append({
+                                    'cell': f"({from_row},{from_col})",
+                                    'value': cell_value,
+                                    'merge_type': merge_type,
+                                    'range': f"({from_row},{from_col})-({to_row},{to_col})"
+                                })
+                    
+                    if merged_cells:
+                        writer.writerow([])
+                        writer.writerow(["=== 合并单元格信息 ==="])
+                        writer.writerow(["单元格位置", "值", "合并类型", "合并范围"])
+                        for mc in merged_cells:
+                            writer.writerow([mc['cell'], mc['value'], mc['merge_type'], mc['range']])
         
         print(f"表格已保存到: {output_path}")
     
@@ -1292,9 +1320,83 @@ def main():
             if args.verbose:
                 print(f"提取的表格数量: {len(tables)}")
                 for i, table in enumerate(tables):
-                    print(f"  表格 {i+1}: {len(table['data'])} 行, 类型: {table['table_type']}, 页数: {table['pages']}, 来源: {table['source']}")
+                    print(f"\n  表格 {i+1}: {len(table['data'])} 行, 类型: {table['table_type']}, 页数: {table['pages']}, 来源: {table['source']}")
+                    
+                    # 打印样本行（前3行和后3行）
+                    data = table['data']
+                    if data:
+                        print(f"    样本行:")
+                        # 打印前3行
+                        sample_rows = min(3, len(data))
+                        for j in range(sample_rows):
+                            print(f"      行 {j+1}: {data[j]}")
+                        
+                        # 如果行数超过6行，打印省略号和最后3行
+                        if len(data) > 6:
+                            print(f"      ... (省略 {len(data) - 6} 行)")
+                            for j in range(max(0, len(data) - 3), len(data)):
+                                print(f"      行 {j+1}: {data[j]}")
+                        elif len(data) > 3:
+                            # 打印剩余的行
+                            for j in range(3, len(data)):
+                                print(f"      行 {j+1}: {data[j]}")
+                    
+                    # 打印纵向表格的键值对
                     if table['table_type'] == 'vertical' and table.get('key_value_pairs'):
                         print(f"    键值对数量: {len(table['key_value_pairs'])}")
+                        print(f"    键值对样本:")
+                        kv_pairs = list(table['key_value_pairs'].items())
+                        sample_kv = min(5, len(kv_pairs))
+                        for j in range(sample_kv):
+                            key, value = kv_pairs[j]
+                            # 截断长值以便显示
+                            if len(str(value)) > 50:
+                                value = str(value)[:50] + "..."
+                            print(f"      {key}: {value}")
+                    
+                    # 打印合并单元格信息
+                    merged_info = table.get('merged_info', [])
+                    if merged_info:
+                        # 收集合并单元格
+                        merged_cells = []
+                        for row_idx, row_info in enumerate(merged_info):
+                            for col_idx, cell_info in enumerate(row_info):
+                                if cell_info.get('is_merged') and cell_info.get('merge_to'):
+                                    from_row = row_idx + 1
+                                    from_col = col_idx + 1
+                                    to_row = cell_info['merge_to']['row'] + 1
+                                    to_col = cell_info['merge_to']['col'] + 1
+                                    
+                                    # 获取单元格值
+                                    cell_value = ""
+                                    if data and row_idx < len(data) and col_idx < len(data[row_idx]):
+                                        cell_value = data[row_idx][col_idx]
+                                    
+                                    colspan = to_col - from_col + 1
+                                    rowspan = to_row - from_row + 1
+                                    
+                                    if rowspan > 1 and colspan > 1:
+                                        merge_type = f"合并{rowspan}行{colspan}列"
+                                    elif rowspan > 1:
+                                        merge_type = f"合并{rowspan}行"
+                                    else:
+                                        merge_type = f"合并{colspan}列"
+                                    
+                                    merged_cells.append({
+                                        'pos': f"({from_row},{from_col})-({to_row},{to_col})",
+                                        'value': cell_value,
+                                        'type': merge_type
+                                    })
+                        
+                        if merged_cells:
+                            print(f"    合并单元格数量: {len(merged_cells)}")
+                            print(f"    合并单元格信息:")
+                            for mc in merged_cells:
+                                # 截断长值以便显示
+                                value = mc['value']
+                                if len(str(value)) > 30:
+                                    value = str(value)[:30] + "..."
+                                print(f"      {mc['pos']}: '{value}' - {mc['type']}")
             
             # 保存输出
             if args.format == 'csv':
