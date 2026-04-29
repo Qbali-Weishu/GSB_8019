@@ -490,6 +490,327 @@ def generate_test_pdf_4(output_path):
     print(f"已生成测试PDF 4: {output_path}")
 
 
+def generate_test_pdf_5(output_path):
+    """
+    生成测试PDF 5：包含无边框表格（用于测试文本对齐模拟表格功能）
+    表格排布：没有网格线的表格，仅通过文本对齐呈现
+    """
+    doc = SimpleDocTemplate(output_path, pagesize=letter)
+    styles = getSampleStyleSheet()
+    story = []
+    
+    # 添加标题
+    story.append(Paragraph("测试PDF 5: 无边框表格示例", styles['Title']))
+    story.append(Spacer(1, 0.2*inch))
+    
+    # 添加文本段落
+    story.append(Paragraph("这是一个测试PDF文件，包含无边框表格，用于测试PDF提取工具的文本对齐模拟表格功能。", styles['BodyText']))
+    story.append(Paragraph("表格没有网格线，仅通过文本对齐呈现，需要使用文本位置来识别表格结构。", styles['BodyText']))
+    story.append(Spacer(1, 0.2*inch))
+    
+    # 表格1：无边框的产品价格表
+    story.append(Paragraph("表格1: 产品价格表（无边框）", styles['Heading2']))
+    story.append(Spacer(1, 0.1*inch))
+    
+    # 创建无边框表格数据
+    table1_data = [
+        ["产品名称", "单价", "库存数量", "状态"],
+        ["笔记本电脑", "¥5,999", "150", "有货"],
+        ["无线耳机", "¥899", "300", "有货"],
+        ["机械键盘", "¥459", "80", "缺货"],
+        ["游戏鼠标", "¥299", "200", "有货"],
+        ["显示器", "¥1,999", "50", "有货"],
+    ]
+    
+    # 创建无边框表格
+    table1 = Table(table1_data)
+    
+    # 设置无边框表格样式
+    table1_style = TableStyle([
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, 0), CHINESE_FONT),
+        ('FONTSIZE', (0, 0), (-1, 0), 11),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
+        ('FONTNAME', (0, 1), (-1, -1), CHINESE_FONT),
+        ('FONTSIZE', (0, 1), (-1, -1), 10),
+        ('TOPPADDING', (0, 1), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 1), (-1, -1), 4),
+        # 没有网格线，仅通过文本对齐呈现
+    ])
+    
+    table1.setStyle(table1_style)
+    story.append(table1)
+    story.append(Spacer(1, 0.3*inch))
+    
+    # 表格2：无边框的销售数据
+    story.append(Paragraph("表格2: 月度销售数据（无边框）", styles['Heading2']))
+    story.append(Spacer(1, 0.1*inch))
+    
+    table2_data = [
+        ["月份", "销售额", "利润", "增长率"],
+        ["1月", "¥120,000", "¥25,000", "5.2%"],
+        ["2月", "¥135,000", "¥28,000", "12.5%"],
+        ["3月", "¥150,000", "¥32,000", "11.1%"],
+        ["4月", "¥142,000", "¥30,000", "-5.3%"],
+        ["5月", "¥160,000", "¥35,000", "12.7%"],
+        ["6月", "¥175,000", "¥38,000", "9.4%"],
+    ]
+    
+    table2 = Table(table2_data)
+    
+    table2_style = TableStyle([
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, 0), CHINESE_FONT),
+        ('FONTSIZE', (0, 0), (-1, 0), 11),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
+        ('FONTNAME', (0, 1), (-1, -1), CHINESE_FONT),
+        ('FONTSIZE', (0, 1), (-1, -1), 10),
+        ('TOPPADDING', (0, 1), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 1), (-1, -1), 4),
+    ])
+    
+    table2.setStyle(table2_style)
+    story.append(table2)
+    story.append(Spacer(1, 0.2*inch))
+    
+    # 添加说明文本
+    story.append(Paragraph("以上两个表格都是无边框表格，没有网格线，仅通过文本对齐呈现。", styles['BodyText']))
+    story.append(Paragraph("这种表格需要使用文本对齐模拟表格功能来识别和提取。", styles['BodyText']))
+    
+    # 生成PDF
+    doc.build(story)
+    print(f"已生成测试PDF 5: {output_path}")
+
+
+def generate_test_pdf_6(output_path):
+    """
+    生成测试PDF 6：包含带斜线表头的表格
+    表格排布：带有斜线表头的复杂表格
+    """
+    doc = SimpleDocTemplate(output_path, pagesize=letter)
+    styles = getSampleStyleSheet()
+    story = []
+    
+    # 添加标题
+    story.append(Paragraph("测试PDF 6: 带斜线表头表格示例", styles['Title']))
+    story.append(Spacer(1, 0.2*inch))
+    
+    # 添加文本段落
+    story.append(Paragraph("这是一个测试PDF文件，包含带斜线表头的表格，用于测试PDF提取工具对复杂表头的处理能力。", styles['BodyText']))
+    story.append(Paragraph("斜线表头通常用于表示两个维度的交叉数据。", styles['BodyText']))
+    story.append(Spacer(1, 0.2*inch))
+    
+    # 表格1：带斜线表头的销售分析表
+    story.append(Paragraph("表格1: 销售分析表（带斜线表头）", styles['Heading2']))
+    story.append(Spacer(1, 0.1*inch))
+    
+    # 创建带斜线表头的表格数据
+    # 由于reportlab不直接支持斜线表头，我们使用文本模拟
+    table1_data = [
+        ["", "Q1", "Q2", "Q3", "Q4"],
+        ["产品A", "¥120,000", "¥135,000", "¥150,000", "¥165,000"],
+        ["产品B", "¥95,000", "¥105,000", "¥115,000", "¥125,000"],
+        ["产品C", "¥80,000", "¥90,000", "¥100,000", "¥110,000"],
+        ["合计", "¥295,000", "¥330,000", "¥365,000", "¥400,000"],
+    ]
+    
+    # 创建表格
+    table1 = Table(table1_data)
+    
+    # 设置表格样式
+    table1_style = TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.lightblue),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.black),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, 0), CHINESE_FONT),
+        ('FONTSIZE', (0, 0), (-1, 0), 11),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 10),
+        ('GRID', (0, 0), (-1, -1), 1, colors.black),
+        ('FONTNAME', (0, 1), (-1, -1), CHINESE_FONT),
+        ('FONTSIZE', (0, 1), (-1, -1), 10),
+        ('TOPPADDING', (0, 1), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 1), (-1, -1), 6),
+        # 合计行样式
+        ('BACKGROUND', (0, 4), (-1, 4), colors.lightgrey),
+        ('FONTNAME', (0, 4), (-1, 4), CHINESE_FONT),
+    ])
+    
+    table1.setStyle(table1_style)
+    story.append(table1)
+    story.append(Spacer(1, 0.3*inch))
+    
+    # 表格2：带斜线表头的人员配置表
+    story.append(Paragraph("表格2: 人员配置表（带斜线表头）", styles['Heading2']))
+    story.append(Spacer(1, 0.1*inch))
+    
+    table2_data = [
+        ["", "技术部", "市场部", "财务部", "人事部"],
+        ["高级职位", "5人", "3人", "2人", "2人"],
+        ["中级职位", "10人", "8人", "5人", "4人"],
+        ["初级职位", "15人", "12人", "8人", "6人"],
+        ["合计", "30人", "23人", "15人", "12人"],
+    ]
+    
+    table2 = Table(table2_data)
+    
+    table2_style = TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.lightgreen),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.black),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, 0), CHINESE_FONT),
+        ('FONTSIZE', (0, 0), (-1, 0), 11),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 10),
+        ('GRID', (0, 0), (-1, -1), 1, colors.black),
+        ('FONTNAME', (0, 1), (-1, -1), CHINESE_FONT),
+        ('FONTSIZE', (0, 1), (-1, -1), 10),
+        ('TOPPADDING', (0, 1), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 1), (-1, -1), 6),
+        # 合计行样式
+        ('BACKGROUND', (0, 4), (-1, 4), colors.lightgrey),
+        ('FONTNAME', (0, 4), (-1, 4), CHINESE_FONT),
+    ])
+    
+    table2.setStyle(table2_style)
+    story.append(table2)
+    story.append(Spacer(1, 0.2*inch))
+    
+    # 添加说明文本
+    story.append(Paragraph("以上两个表格都带有斜线表头的概念，第一个单元格为空，表示两个维度的交叉。", styles['BodyText']))
+    story.append(Paragraph("这种表格结构在实际业务中很常见，用于展示交叉分析数据。", styles['BodyText']))
+    
+    # 生成PDF
+    doc.build(story)
+    print(f"已生成测试PDF 6: {output_path}")
+
+
+def generate_test_pdf_7(output_path):
+    """
+    生成测试PDF 7：包含混合表格（部分有边框，部分无边框）
+    表格排布：混合样式的表格
+    """
+    doc = SimpleDocTemplate(output_path, pagesize=letter)
+    styles = getSampleStyleSheet()
+    story = []
+    
+    # 添加标题
+    story.append(Paragraph("测试PDF 7: 混合表格示例", styles['Title']))
+    story.append(Spacer(1, 0.2*inch))
+    
+    # 添加文本段落
+    story.append(Paragraph("这是一个测试PDF文件，包含混合样式的表格，部分有边框，部分无边框。", styles['BodyText']))
+    story.append(Paragraph("用于测试PDF提取工具在复杂环境下的表格识别和提取能力。", styles['BodyText']))
+    story.append(Spacer(1, 0.2*inch))
+    
+    # 表格1：有边框的主表
+    story.append(Paragraph("表格1: 订单明细表（有边框）", styles['Heading2']))
+    story.append(Spacer(1, 0.1*inch))
+    
+    table1_data = [
+        ["订单号", "客户名称", "产品", "数量", "金额", "状态"],
+        ["ORD001", "张三", "笔记本电脑", "2", "¥11,998", "已发货"],
+        ["ORD002", "李四", "无线耳机", "5", "¥4,495", "已收货"],
+        ["ORD003", "王五", "机械键盘", "1", "¥459", "处理中"],
+        ["ORD004", "赵六", "显示器", "3", "¥5,997", "已发货"],
+    ]
+    
+    table1 = Table(table1_data)
+    
+    table1_style = TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, 0), CHINESE_FONT),
+        ('FONTSIZE', (0, 0), (-1, 0), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
+        ('GRID', (0, 0), (-1, -1), 1, colors.black),
+        ('FONTNAME', (0, 1), (-1, -1), CHINESE_FONT),
+        ('FONTSIZE', (0, 1), (-1, -1), 9),
+        ('TOPPADDING', (0, 1), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 1), (-1, -1), 4),
+    ])
+    
+    table1.setStyle(table1_style)
+    story.append(table1)
+    story.append(Spacer(1, 0.3*inch))
+    
+    # 表格2：无边框的汇总信息
+    story.append(Paragraph("表格2: 订单汇总信息（无边框）", styles['Heading2']))
+    story.append(Spacer(1, 0.1*inch))
+    
+    table2_data = [
+        ["总订单数", "4"],
+        ["总金额", "¥22,949"],
+        ["已发货订单", "2"],
+        ["处理中订单", "1"],
+        ["已收货订单", "1"],
+        ["平均订单金额", "¥5,737"],
+    ]
+    
+    table2 = Table(table2_data)
+    
+    table2_style = TableStyle([
+        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+        ('FONTNAME', (0, 0), (-1, -1), CHINESE_FONT),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+    ])
+    
+    table2.setStyle(table2_style)
+    story.append(table2)
+    story.append(Spacer(1, 0.3*inch))
+    
+    # 表格3：混合边框的统计数据
+    story.append(Paragraph("表格3: 月度订单统计（混合边框）", styles['Heading2']))
+    story.append(Spacer(1, 0.1*inch))
+    
+    table3_data = [
+        ["月份", "订单数", "金额"],
+        ["1月", "15", "¥85,000"],
+        ["2月", "18", "¥102,000"],
+        ["3月", "22", "¥125,000"],
+        ["4月", "20", "¥115,000"],
+        ["合计", "75", "¥427,000"],
+    ]
+    
+    table3 = Table(table3_data)
+    
+    table3_style = TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.lavender),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.black),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, 0), CHINESE_FONT),
+        ('FONTSIZE', (0, 0), (-1, 0), 11),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
+        # 只有标题行和数据行有边框
+        ('LINEABOVE', (0, 0), (-1, 0), 1, colors.black),
+        ('LINEBELOW', (0, 0), (-1, 0), 2, colors.black),
+        ('LINEBELOW', (0, 4), (-1, 4), 1, colors.black),
+        ('FONTNAME', (0, 1), (-1, -1), CHINESE_FONT),
+        ('FONTSIZE', (0, 1), (-1, -1), 10),
+        ('TOPPADDING', (0, 1), (-1, -1), 5),
+        ('BOTTOMPADDING', (0, 1), (-1, -1), 5),
+        # 合计行样式
+        ('BACKGROUND', (0, 4), (-1, 4), colors.lightgrey),
+        ('FONTNAME', (0, 4), (-1, 4), CHINESE_FONT),
+    ])
+    
+    table3.setStyle(table3_style)
+    story.append(table3)
+    story.append(Spacer(1, 0.2*inch))
+    
+    # 添加说明文本
+    story.append(Paragraph("以上三个表格展示了不同的边框样式：", styles['BodyText']))
+    story.append(Paragraph("1. 表格1：完整边框，所有单元格都有网格线", styles['BodyText']))
+    story.append(Paragraph("2. 表格2：无边框，仅通过文本对齐呈现", styles['BodyText']))
+    story.append(Paragraph("3. 表格3：混合边框，只有标题行和合计行有横线", styles['BodyText']))
+    story.append(Paragraph("这些不同样式的表格用于测试PDF提取工具在复杂环境下的表格识别能力。", styles['BodyText']))
+    
+    # 生成PDF
+    doc.build(story)
+    print(f"已生成测试PDF 7: {output_path}")
+
+
 def main():
     """主函数"""
     # 创建测试PDF目录
@@ -503,6 +824,9 @@ def main():
     generate_test_pdf_2(os.path.join(test_dir, 'test_pdf_2_employees.pdf'))
     generate_test_pdf_3(os.path.join(test_dir, 'test_pdf_3_various_tables.pdf'))
     generate_test_pdf_4(os.path.join(test_dir, 'test_pdf_4_complex_tables.pdf'))
+    generate_test_pdf_5(os.path.join(test_dir, 'test_pdf_5_no_border_tables.pdf'))
+    generate_test_pdf_6(os.path.join(test_dir, 'test_pdf_6_diagonal_header_tables.pdf'))
+    generate_test_pdf_7(os.path.join(test_dir, 'test_pdf_7_mixed_tables.pdf'))
     
     print("\n所有测试PDF文件已生成完成！")
     print(f"文件位置: {test_dir}")
